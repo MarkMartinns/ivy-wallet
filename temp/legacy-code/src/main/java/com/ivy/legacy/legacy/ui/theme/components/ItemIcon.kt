@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -137,6 +139,28 @@ private fun ItemIcon(
     Default: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
+
+    // Ícone de uma app instalada: icon = "app:<packageName>"
+    val appPackage = appIconPackage(iconName)
+    if (appPackage != null) {
+        val bitmap = remember(appPackage) { loadAppIconBitmap(context, appPackage) }
+        if (bitmap != null) {
+            Image(
+                modifier = modifier,
+                bitmap = bitmap.asImageBitmap(),
+                alignment = Alignment.Center,
+                contentScale = iconContentScale ?: ContentScale.Fit,
+                contentDescription = iconName ?: "app icon"
+            )
+            return
+        }
+        // App desinstalada: cai para o ícone por omissão abaixo
+        if (Default != null) {
+            Default.invoke()
+            return
+        }
+    }
+
     val iconInfo = getCustomIconId(
         context = context,
         iconName = iconName,
@@ -311,3 +335,26 @@ private fun Preview_S() {
         ItemIconS(iconName = "fooddrink")
     }
 }
+
+
+/** Prefixo para ícones de apps instaladas guardados no campo `icon`: "app:<packageName>". */
+const val APP_ICON_PREFIX = "app:"
+
+fun appIconPackage(iconName: String?): String? =
+    iconName?.takeIf { it.startsWith(APP_ICON_PREFIX) }
+        ?.removePrefix(APP_ICON_PREFIX)
+        ?.takeIf { it.isNotBlank() }
+
+fun loadAppIconBitmap(context: Context, packageName: String): android.graphics.Bitmap? =
+    try {
+        val drawable = context.packageManager.getApplicationIcon(packageName)
+        val bitmap = android.graphics.Bitmap.createBitmap(
+            192, 192, android.graphics.Bitmap.Config.ARGB_8888
+        )
+        val canvas = android.graphics.Canvas(bitmap)
+        drawable.setBounds(0, 0, canvas.width, canvas.height)
+        drawable.draw(canvas)
+        bitmap
+    } catch (e: Exception) {
+        null
+    }

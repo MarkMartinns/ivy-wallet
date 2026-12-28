@@ -2,7 +2,23 @@ package com.ivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.ivy.wallet.ui.theme.components.APP_ICON_PREFIX
+import com.ivy.wallet.ui.theme.components.appIconPackage
+import com.ivy.wallet.ui.theme.components.loadAppIconBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,6 +81,7 @@ fun BoxWithConstraintsScope.ChooseIconModal(
     var selectedIcon by remember(id) {
         mutableStateOf(initialIcon)
     }
+    var showAppPicker by remember(id) { mutableStateOf(false) }
 
     IvyModal(
         id = id,
@@ -86,6 +103,19 @@ fun BoxWithConstraintsScope.ChooseIconModal(
             hideKeyboard(view)
         }
 
+        if (showAppPicker) {
+            AppIconPicker(
+                selectedIcon = selectedIcon,
+                color = color,
+                onBack = { showAppPicker = false },
+                onAppSelected = {
+                    selectedIcon = it
+                    showAppPicker = false
+                }
+            )
+            return@IvyModal
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize()
         ) {
@@ -93,6 +123,31 @@ fun BoxWithConstraintsScope.ChooseIconModal(
                 Spacer(Modifier.height(32.dp))
 
                 ModalTitle(text = stringResource(R.string.choose_icon))
+
+                Spacer(Modifier.height(16.dp))
+
+                // Ícone original de uma app instalada (ex.: Revolut)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .clip(CircleShape)
+                        .border(2.dp, UI.colors.medium, CircleShape)
+                        .clickable { showAppPicker = true }
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .testTag("choose_app_icon"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val appPkg = appIconPackage(selectedIcon)
+                    if (appPkg != null) {
+                        ItemIconS(iconName = selectedIcon)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    IvyText(
+                        text = stringResource(R.string.choose_app_icon),
+                        typo = UI.typo.b1.style(color = UI.colors.pureInverse)
+                    )
+                }
 
                 Spacer(Modifier.height(4.dp))
             }
@@ -748,3 +803,111 @@ fun ivyIcons(): List<Any> = listOf(
     "ic_vue_weather_cold",
     "ic_vue_weather_sun",
 )
+
+
+private data class InstalledApp(val label: String, val packageName: String)
+
+@Composable
+private fun AppIconPicker(
+    selectedIcon: String?,
+    color: Color,
+    onBack: () -> Unit,
+    onAppSelected: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            pm.queryIntentActivities(intent, 0)
+                .map {
+                    InstalledApp(
+                        label = it.loadLabel(pm).toString(),
+                        packageName = it.activityInfo.packageName
+                    )
+                }
+                .distinctBy { it.packageName }
+                .sortedBy { it.label.lowercase() }
+        }
+    }
+
+    val filtered = if (query.isBlank()) apps else apps.filter {
+        it.label.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item {
+            Spacer(Modifier.height(32.dp))
+            ModalTitle(text = stringResource(R.string.choose_app_icon))
+            Spacer(Modifier.height(16.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = TextStyle(color = UI.colors.pureInverse, fontSize = 16.sp),
+                cursorBrush = SolidColor(color),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, UI.colors.medium, CircleShape)
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .testTag("app_icon_search"),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) {
+                        IvyText(
+                            text = stringResource(R.string.search_app),
+                            typo = UI.typo.b1.style(color = UI.colors.mediumInverse)
+                        )
+                    }
+                    inner()
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            IvyText(
+                text = stringResource(R.string.back),
+                typo = UI.typo.b1.style(color = color),
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 8.dp)
+                    .clickable { onBack() }
+            )
+        }
+        items(filtered, key = { it.packageName }) { app ->
+            val iconValue = APP_ICON_PREFIX + app.packageName
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onAppSelected(iconValue) }
+                    .padding(horizontal = 24.dp, vertical = 10.dp)
+                    .testTag("app_icon_${app.packageName}"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val bitmap = remember(app.packageName) {
+                    loadAppIconBitmap(context, app.packageName)
+                }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = app.label,
+                        modifier = Modifier.size(40.dp)
+                    )
+                } else {
+                    Spacer(Modifier.size(40.dp))
+                }
+                Spacer(Modifier.width(16.dp))
+                IvyText(
+                    text = app.label,
+                    typo = UI.typo.b1.style(
+                        color = if (selectedIcon == iconValue) color
+                        else UI.colors.pureInverse
+                    )
+                )
+            }
+        }
+        item { Spacer(Modifier.height(160.dp)) }
+    }
+}

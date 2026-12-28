@@ -295,6 +295,9 @@
     <string name="budget_amount_uppercase">VALOR DO ORÇAMENTO</string>
     <string name="confirm_budget_deletion_warning">Tem certeza de que deseja excluir o orçamento "%1$s"?</string>
     <string name="edit_savings_goal">Editar meta de economia</string>
+    <string name="choose_app_icon">Ícone de uma app instalada</string>
+    <string name="search_app">Pesquisar app…</string>
+    <string name="back">Voltar</string>
     <string name="choose_icon">Escolher ícone</string>
     <string name="choose_month">Escolha o mês</string>
     <string name="or_custom_range">ou intervalo personalizado</string>
