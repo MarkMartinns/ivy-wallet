@@ -132,6 +132,15 @@ class OnboardingRouter(
     suspend fun offlineAccountNext() {
         state.value = OnboardingState.CHOOSE_PATH
     }
+
+    suspend fun driveLoginNext(importedData: Boolean) {
+        if (importedData && isLogin()) {
+            // Ficheiro Drive já tinha dados: entra direto, sem onboarding.
+            completeOnboarding(baseCurrency = null)
+        } else {
+            state.value = OnboardingState.CHOOSE_PATH
+        }
+    }
     // ------------------------------------- Step 1 -------------------------------------------------
 
     // ------------------------------------- Step 2 - Choose path -----------------------------------

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
+import com.ivy.data.backup.DriveSyncManager
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
@@ -51,6 +52,7 @@ class OnboardingViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountCreator: AccountCreator,
 
+    private val driveSyncManager: DriveSyncManager,
     private val accountsAct: AccountsAct,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val settingsWriter: WriteSettingsDao,
@@ -146,6 +148,7 @@ class OnboardingViewModel @Inject constructor(
                 is OnboardingEvent.ImportFinished -> importFinished(event.success)
                 OnboardingEvent.ImportSkip -> importSkip()
                 OnboardingEvent.LoginOfflineAccount -> loginOfflineAccount()
+                is OnboardingEvent.LoginWithDriveFile -> loginWithDriveFile(event.uri)
                 OnboardingEvent.OnAddAccountsDone -> onAddAccountsDone()
                 OnboardingEvent.OnAddAccountsSkip -> onAddAccountsSkip()
                 OnboardingEvent.OnAddCategoriesDone -> onAddCategoriesDone()
@@ -159,6 +162,13 @@ class OnboardingViewModel @Inject constructor(
 
     private suspend fun loginOfflineAccount() {
         router.offlineAccountNext()
+    }
+
+    private suspend fun loginWithDriveFile(uri: android.net.Uri) {
+        val result = driveSyncManager.setSyncFile(uri)
+        router.driveLoginNext(
+            importedData = result == DriveSyncManager.SetFileResult.IMPORTED
+        )
     }
     // Step 1 ---------------------------------------------------------------------------------------
 

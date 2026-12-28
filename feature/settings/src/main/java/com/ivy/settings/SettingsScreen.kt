@@ -56,6 +56,7 @@ import com.ivy.navigation.Navigation
 import com.ivy.navigation.ReleasesScreen
 import com.ivy.navigation.navigation
 import com.ivy.navigation.screenScopedViewModel
+import com.ivy.ui.DriveSyncFileDialog
 import com.ivy.ui.R
 import com.ivy.wallet.domain.data.IvyCurrency
 import com.ivy.wallet.ui.theme.Blue
@@ -106,6 +107,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onBackupData = {
             viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+        },
+        onSetDriveSyncFile = {
+            viewModel.onEvent(SettingsEvent.SetDriveSyncFile(it))
         },
         onExportToCSV = {
             viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
@@ -159,6 +163,7 @@ private fun BoxWithConstraintsScope.UI(
     treatTransfersAsIncomeExpense: Boolean = false,
     onSetName: (String) -> Unit = {},
     onBackupData: () -> Unit = {},
+    onSetDriveSyncFile: (android.net.Uri) -> Unit = {},
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
@@ -176,6 +181,17 @@ private fun BoxWithConstraintsScope.UI(
     var deleteCloudDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
+    var driveSyncDialogVisible by remember { mutableStateOf(false) }
+
+    if (driveSyncDialogVisible) {
+        DriveSyncFileDialog(
+            onDismiss = { driveSyncDialogVisible = false },
+            onFileSelected = { uri ->
+                driveSyncDialogVisible = false
+                onSetDriveSyncFile(uri)
+            }
+        )
+    }
     val nav = navigation()
 
     LazyColumn(
@@ -255,6 +271,17 @@ private fun BoxWithConstraintsScope.UI(
                 iconPadding = 8.dp
             ) {
                 onBackupData()
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            SettingsDefaultButton(
+                icon = R.drawable.ic_google,
+                text = "Sincronizar com Google Drive",
+                description = "Ficheiro JSON no Drive (ivy-wallet-sync.json)",
+                iconPadding = 8.dp
+            ) {
+                driveSyncDialogVisible = true
             }
 
             Spacer(Modifier.height(12.dp))

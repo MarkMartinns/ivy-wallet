@@ -38,6 +38,7 @@ import com.ivy.base.time.TimeProvider
 import com.ivy.design.api.IvyDesign
 import com.ivy.design.api.IvyUI
 import com.ivy.design.system.IvyMaterial3Theme
+import com.ivy.data.backup.DriveSyncManager
 import com.ivy.domain.RootScreen
 import com.ivy.home.customerjourney.CustomerJourneyCardsProvider
 import com.ivy.legacy.Constants
@@ -85,6 +86,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
     @Inject
     lateinit var dateTimePicker: DateTimePicker
 
+    @Inject
+    lateinit var driveSyncManager: DriveSyncManager
+
     private lateinit var createFileLauncher: ActivityResultLauncher<String>
     private lateinit var onFileCreated: (fileUri: Uri) -> Unit
 
@@ -99,6 +103,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
         super.onCreate(savedInstanceState)
         setupApp()
         GitHubUpdater.check(this)
+        driveSyncManager.syncOnOpenAsync()
         setContent {
             val viewModel: RootViewModel = viewModel()
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -335,6 +340,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     override fun onResume() {
         super.onResume()
+        driveSyncManager.syncOnOpenAsync()
         if (viewModel.isAppLockEnabled()) {
             viewModel.checkUserInactiveTimeStatus()
         }
@@ -342,6 +348,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     override fun onPause() {
         super.onPause()
+        driveSyncManager.exportIfChangedAsync()
         if (viewModel.isAppLockEnabled()) {
             viewModel.startUserInactiveTimeCounter()
         }

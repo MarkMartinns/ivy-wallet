@@ -1,5 +1,6 @@
 package com.ivy.onboarding.steps
 
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
@@ -59,6 +60,7 @@ import com.ivy.legacy.utils.rememberInteractionSource
 import com.ivy.legacy.utils.toDensityDp
 import com.ivy.legacy.utils.toDensityPx
 import com.ivy.onboarding.OnboardingState
+import com.ivy.ui.DriveSyncFileDialog
 import com.ivy.ui.R
 import com.ivy.wallet.ui.theme.Gradient
 import com.ivy.wallet.ui.theme.Gray
@@ -70,6 +72,7 @@ import kotlin.math.roundToInt
 fun BoxWithConstraintsScope.OnboardingSplashLogin(
     onboardingState: OnboardingState,
     onSkip: () -> Unit,
+    onDriveFileSelected: (Uri) -> Unit = {},
 ) {
     var internalSwitch by remember { mutableStateOf(true) }
 
@@ -231,7 +234,8 @@ fun BoxWithConstraintsScope.OnboardingSplashLogin(
 
         LoginSection(
             percentTransition = percentTransition,
-            onSkip = onSkip
+            onSkip = onSkip,
+            onDriveFileSelected = onDriveFileSelected
         )
     }
 }
@@ -258,8 +262,21 @@ private fun Modifier.animateXCenterToLeft(
 @Composable
 private fun LoginSection(
     percentTransition: Float,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    onDriveFileSelected: (Uri) -> Unit = {}
 ) {
+    var showDriveDialog by remember { mutableStateOf(false) }
+
+    if (showDriveDialog) {
+        DriveSyncFileDialog(
+            onDismiss = { showDriveDialog = false },
+            onFileSelected = { uri ->
+                showDriveDialog = false
+                onDriveFileSelected(uri)
+            }
+        )
+    }
+
     if (percentTransition > 0.01f) {
         Column(
             modifier = Modifier
@@ -271,6 +288,18 @@ private fun LoginSection(
             LocalAccountExplanation()
 
             Spacer(Modifier.height(16.dp))
+
+            LoginButton(
+                icon = R.drawable.ic_google,
+                text = "Entrar com Google Drive",
+                textColor = UI.colors.pureInverse,
+                backgroundGradient = Gradient.solid(UI.colors.medium),
+                hasShadow = false
+            ) {
+                showDriveDialog = true
+            }
+
+            Spacer(Modifier.height(12.dp))
 
             LoginButton(
                 icon = R.drawable.ic_local_account,

@@ -1,5 +1,6 @@
 package com.ivy.onboarding
 
+import android.net.Uri
 import com.ivy.data.model.Category
 import com.ivy.legacy.datamodel.Account
 import com.ivy.wallet.domain.data.IvyCurrency
@@ -9,6 +10,7 @@ import com.ivy.wallet.domain.deprecated.logic.model.CreateCategoryData
 sealed interface OnboardingEvent {
 
     data object LoginOfflineAccount : OnboardingEvent
+    data class LoginWithDriveFile(val uri: Uri) : OnboardingEvent
     data object StartImport : OnboardingEvent
     data object ImportSkip : OnboardingEvent
     data class ImportFinished(val success: Boolean) : OnboardingEvent

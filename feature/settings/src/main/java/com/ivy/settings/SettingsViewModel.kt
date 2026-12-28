@@ -16,6 +16,7 @@ import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.refreshWidget
 import com.ivy.data.backup.BackupDataUseCase
+import com.ivy.data.backup.DriveSyncManager
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
@@ -50,6 +51,7 @@ class SettingsViewModel @Inject constructor(
     private val logoutLogic: LogoutLogic,
     private val sharedPrefs: SharedPrefs,
     private val backupDataUseCase: BackupDataUseCase,
+    private val driveSyncManager: DriveSyncManager,
     private val startDayOfMonthAct: StartDayOfMonthAct,
     private val updateStartDayOfMonthAct: UpdateStartDayOfMonthAct,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
@@ -213,6 +215,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetName -> setName(event.newName)
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
+            is SettingsEvent.SetDriveSyncFile -> setDriveSyncFile(event.uri)
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
@@ -382,6 +385,25 @@ class SettingsViewModel @Inject constructor(
     private fun cloudLogout() {
         viewModelScope.launch {
             logoutLogic.cloudLogout()
+        }
+    }
+
+    private fun setDriveSyncFile(uri: Uri) {
+        viewModelScope.launch {
+            val result = driveSyncManager.setSyncFile(uri)
+            val message = when (result) {
+                DriveSyncManager.SetFileResult.IMPORTED ->
+                    "Sincronização Drive ativa: dados importados"
+                DriveSyncManager.SetFileResult.EXPORTED ->
+                    "Sincronização Drive ativa: dados guardados no Drive"
+                DriveSyncManager.SetFileResult.FAILED ->
+                    "Não foi possível ativar a sincronização Drive"
+            }
+            uiThread {
+                android.widget.Toast.makeText(
+                    context, message, android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
