@@ -77,6 +77,8 @@ internal fun HomeHeader(
     hideBalance: Boolean,
     onHiddenBalanceClick: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
+    driveSyncing: Boolean = false,
+    onSyncClick: () -> Unit = {},
 ) {
     Column {
         val percentExpanded by animateFloatAsState(
@@ -102,6 +104,8 @@ internal fun HomeHeader(
             onHiddenBalanceClick = onHiddenBalanceClick,
             onSelectNextMonth = onSelectNextMonth,
             onSelectPreviousMonth = onSelectPreviousMonth,
+            driveSyncing = driveSyncing,
+            onSyncClick = onSyncClick,
         )
 
         Spacer(Modifier.height(16.dp))
@@ -128,6 +132,8 @@ private fun HeaderStickyRow(
     hideBalance: Boolean,
     onHiddenBalanceClick: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
+    driveSyncing: Boolean = false,
+    onSyncClick: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -202,6 +208,28 @@ private fun HeaderStickyRow(
             minWidth = 130.dp,
         ) {
             onShowMonthModal()
+        }
+
+        Spacer(Modifier.width(12.dp))
+
+        // Botão de sincronizar com o Google Drive
+        Box(
+            modifier = Modifier
+                .width(40.dp)
+                .height(40.dp)
+                .alpha(if (driveSyncing) 0.4f else 1f)
+                .clip(UI.shapes.rFull)
+                .background(UI.colors.medium)
+                .testTag("home_drive_sync_button")
+                .clickable(enabled = !driveSyncing) {
+                    onSyncClick()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            IvyIcon(
+                icon = R.drawable.ic_sync,
+                tint = UI.colors.pureInverse,
+            )
         }
 
         Spacer(Modifier.width(12.dp))

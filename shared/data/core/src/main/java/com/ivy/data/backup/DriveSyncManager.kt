@@ -74,6 +74,8 @@ class DriveSyncManager @Inject constructor(
 ) {
     enum class SetFileResult { IMPORTED, EXPORTED, FAILED }
 
+    enum class SyncNowResult { SUCCESS, NOT_CONFIGURED, FAILED }
+
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + dispatchersProvider.io)
 
@@ -137,6 +139,40 @@ class DriveSyncManager @Inject constructor(
                 } catch (e: Exception) {
                     Timber.e(e, "DriveSync: falha na sincronização ao abrir")
                 }
+            }
+        }
+    }
+
+    /**
+     * Sincronização manual com o app aberto (botão de sync):
+     * funde o remoto primeiro e exporta alterações locais fundindo o remoto.
+     */
+    suspend fun syncNow(): SyncNowResult = mutex.withLock {
+        withContext(dispatchersProvider.io) {
+            val uri = syncUri() ?: return@withContext SyncNowResult.NOT_CONFIGURED
+            try {
+                val remote = readRemote(uri)
+                when {
+                    remote == null -> {
+                        // Ficheiro vazio/inválido: repõe com o estado local.
+                        if (exportLocked(uri, force = true)) {
+                            SyncNowResult.SUCCESS
+                        } else {
+                            SyncNowResult.FAILED
+                        }
+                    }
+                    remote.resetAt > lastResetAt() -> {
+                        applyResetLocked(uri, remote)
+                        SyncNowResult.SUCCESS
+                    }
+                    // exportLocked funde o remoto antes de escrever e só
+                    // escreve se houver alterações locais ou fusão por persistir.
+                    exportLocked(uri, force = false) -> SyncNowResult.SUCCESS
+                    else -> SyncNowResult.FAILED
+                }
+            } catch (e: Exception) {
+                Timber.e(e, "DriveSync: falha na sincronização manual")
+                SyncNowResult.FAILED
             }
         }
     }

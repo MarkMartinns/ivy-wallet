@@ -51,6 +51,7 @@ import com.ivy.legacy.utils.rememberSwipeListenerState
 import com.ivy.legacy.utils.verticalSwipeListener
 import com.ivy.navigation.IvyPreview
 import com.ivy.navigation.screenScopedViewModel
+import com.ivy.ui.DriveSyncFileDialog
 import com.ivy.ui.R
 import com.ivy.ui.rememberScrollPositionListState
 import com.ivy.wallet.domain.data.IvyCurrency
@@ -93,6 +94,7 @@ fun BoxWithConstraintsScope.HomeUi(
     }
     var moreMenuExpanded by remember { mutableStateOf(ivyContext.moreMenuExpanded) }
     var skipAllModalVisible by remember { mutableStateOf(false) }
+    var driveSyncDialogVisible by remember { mutableStateOf(false) }
     val setMoreMenuExpanded = { expanded: Boolean ->
         moreMenuExpanded = expanded
         ivyContext.setMoreMenuExpanded(expanded)
@@ -154,8 +156,26 @@ fun BoxWithConstraintsScope.HomeUi(
             },
             onSelectPreviousMonth = {
                 onEvent(HomeEvent.SelectPreviousMonth)
+            },
+            driveSyncing = uiState.driveSyncing,
+            onSyncClick = {
+                if (uiState.driveSyncConfigured) {
+                    onEvent(HomeEvent.SyncDrive)
+                } else {
+                    driveSyncDialogVisible = true
+                }
             }
         )
+
+        if (driveSyncDialogVisible) {
+            DriveSyncFileDialog(
+                onDismiss = { driveSyncDialogVisible = false },
+                onFileSelected = { uri ->
+                    driveSyncDialogVisible = false
+                    onEvent(HomeEvent.SetDriveSyncFile(uri))
+                }
+            )
+        }
 
         HomeLazyColumn(
             hideBalance = uiState.hideBalance,

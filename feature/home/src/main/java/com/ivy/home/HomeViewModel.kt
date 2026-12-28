@@ -12,6 +12,7 @@ import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.time.TimeConverter
 import com.ivy.base.time.TimeProvider
+import com.ivy.data.backup.DriveSyncManager
 import com.ivy.data.model.primitive.AssetCode
 import com.ivy.data.repository.CategoryRepository
 import com.ivy.data.repository.mapper.TransactionMapper
@@ -57,6 +58,7 @@ import com.ivy.wallet.domain.deprecated.logic.PlannedPaymentsLogic
 import com.ivy.wallet.domain.pure.data.ClosedTimeRange
 import com.ivy.wallet.domain.pure.data.IncomeExpensePair
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -92,7 +94,9 @@ class HomeViewModel @Inject constructor(
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val driveSyncManager: DriveSyncManager,
+    @ApplicationContext private val context: android.content.Context
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -132,6 +136,8 @@ class HomeViewModel @Inject constructor(
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
     private var expanded by mutableStateOf(true)
+    private var driveSyncing by mutableStateOf(false)
+    private var driveSyncConfigured by mutableStateOf(driveSyncManager.isConfigured())
 
     @Composable
     override fun uiState(): HomeState {
@@ -154,7 +160,9 @@ class HomeViewModel @Inject constructor(
             hideBalance = getHideBalance(),
             expanded = getExpanded(),
             hideIncome = getHideIncome(),
-            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions()
+            shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            driveSyncing = driveSyncing,
+            driveSyncConfigured = driveSyncConfigured
         )
     }
 
@@ -252,8 +260,61 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.SwitchTheme -> switchTheme()
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
                 is HomeEvent.SetExpanded -> setExpanded(event.expanded)
+                HomeEvent.SyncDrive -> syncDrive()
+                is HomeEvent.SetDriveSyncFile -> setDriveSyncFile(event.uri)
             }
         }
+    }
+
+    private suspend fun syncDrive() {
+        if (driveSyncing) return
+        driveSyncing = true
+        toast("A sincronizar com o Google Drive…")
+        try {
+            when (driveSyncManager.syncNow()) {
+                DriveSyncManager.SyncNowResult.SUCCESS -> {
+                    driveSyncConfigured = true
+                    toast("Sincronizado ✓")
+                    reload()
+                }
+                DriveSyncManager.SyncNowResult.NOT_CONFIGURED -> {
+                    driveSyncConfigured = false
+                    toast("Configura o Drive primeiro")
+                }
+                DriveSyncManager.SyncNowResult.FAILED ->
+                    toast("Erro ao sincronizar com o Drive")
+            }
+        } finally {
+            driveSyncing = false
+        }
+    }
+
+    private suspend fun setDriveSyncFile(uri: android.net.Uri) {
+        if (driveSyncing) return
+        driveSyncing = true
+        try {
+            when (driveSyncManager.setSyncFile(uri)) {
+                DriveSyncManager.SetFileResult.IMPORTED -> {
+                    driveSyncConfigured = true
+                    toast("Sincronização Drive ativa: dados importados")
+                    reload()
+                }
+                DriveSyncManager.SetFileResult.EXPORTED -> {
+                    driveSyncConfigured = true
+                    toast("Sincronização Drive ativa: dados guardados no Drive")
+                }
+                DriveSyncManager.SetFileResult.FAILED ->
+                    toast("Não foi possível ativar a sincronização Drive")
+            }
+        } finally {
+            driveSyncing = false
+        }
+    }
+
+    private fun toast(message: String) {
+        android.widget.Toast.makeText(
+            context, message, android.widget.Toast.LENGTH_SHORT
+        ).show()
     }
 
     private suspend fun start() {

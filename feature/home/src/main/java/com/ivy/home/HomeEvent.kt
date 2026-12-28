@@ -1,5 +1,6 @@
 package com.ivy.home
 
+import android.net.Uri
 import com.ivy.base.legacy.Transaction
 import com.ivy.home.customerjourney.CustomerJourneyCardModel
 import com.ivy.legacy.data.model.TimePeriod
@@ -28,5 +29,7 @@ sealed interface HomeEvent {
     data class DismissCustomerJourneyCard(val card: CustomerJourneyCardModel) : HomeEvent
 
     data object SelectNextMonth : HomeEvent
+    data object SyncDrive : HomeEvent
+    data class SetDriveSyncFile(val uri: Uri) : HomeEvent
     data object SelectPreviousMonth : HomeEvent
 }
